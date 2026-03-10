@@ -1,7 +1,9 @@
 import numpy as np
 import matplotlib.pyplot as plt
 from orbitals.constants import a_0
-from orbitals.state import OrbitalSet
+from orbitals.state import OrbitalSet, FULL_STATES
+
+# ── Radial ────────────────────────────────────────────────────────────────────
 
 def _radial_panel(ax, r, data, title, ylabel):
     ax.plot(r / a_0, data)
@@ -18,6 +20,8 @@ def plot_radial_parts(orbital_set: OrbitalSet):
         _radial_panel(axes[i, 1], orbital_set.r, P, fr'$P(r)$,  $n={n}$, $l={l}$', r'$P(r)$')
     plt.tight_layout()
     plt.show()
+
+# ── Angular ───────────────────────────────────────────────────────────────────
 
 def _angular_panel(ax, orbital_set: OrbitalSet, l, m):
     Y     = orbital_set.angular_orbitals[(l, m)]  # real-valued
@@ -37,14 +41,14 @@ def _angular_panel(ax, orbital_set: OrbitalSet, l, m):
 
 def plot_angular_parts(orbital_set: OrbitalSet):
     l_values = sorted({l for l, _ in orbital_set.angular_orbitals})
-    n_cols   = max(2 * l + 1 for l in l_values)  # widest row
+    n_cols   = max(2 * l + 1 for l in l_values)
 
     fig = plt.figure(figsize=(3 * n_cols, 4 * len(l_values)))
     gs  = fig.add_gridspec(len(l_values), n_cols)
 
     for row, l in enumerate(l_values):
         ms        = sorted(m for (ll, m) in orbital_set.angular_orbitals if ll == l)
-        col_start = (n_cols - len(ms)) // 2  # centre the row
+        col_start = (n_cols - len(ms)) // 2
         for j, m in enumerate(ms):
             ax = fig.add_subplot(gs[row, col_start + j], projection='3d')
             _angular_panel(ax, orbital_set, l, m)
@@ -52,4 +56,38 @@ def plot_angular_parts(orbital_set: OrbitalSet):
     plt.tight_layout()
     plt.show()
 
-__all__ = ['plot_radial_parts', 'plot_angular_parts']
+# ── Full wavefunction ─────────────────────────────────────────────────────────
+
+def _full_panel(ax, orbital_set: OrbitalSet, n, l, m):
+    psi  = orbital_set.wavefunctions[(n, l, m)]
+    lim  = orbital_set.grid_lims[n] / a_0
+    vmax = np.abs(psi).max()
+
+    ax.imshow(psi, extent=[-lim, lim, -lim, lim], origin='lower',
+              cmap='RdBu_r', vmin=-vmax, vmax=vmax, aspect='equal')
+    ax.set_title(fr'$\psi_{{{n},{l},{m}}}$', fontsize=9)
+    ax.set_xlabel(r'$x/a_0$', fontsize=7)
+    ax.set_ylabel(r'$z/a_0$', fontsize=7)
+    ax.tick_params(labelsize=6)
+
+def plot_full_wavefunctions(orbital_set: OrbitalSet):
+    by_n = {}
+    for n, l, m in FULL_STATES:
+        by_n.setdefault(n, []).append((l, m))
+
+    n_rows = len(by_n)
+    n_cols = max(len(v) for v in by_n.values())  # 9 (from n=3)
+
+    fig = plt.figure(figsize=(2.5 * n_cols, 3.2 * n_rows))
+    gs  = fig.add_gridspec(n_rows, n_cols, hspace=0.45, wspace=0.35)
+
+    for row, n in enumerate(sorted(by_n)):
+        states    = by_n[n]
+        col_start = (n_cols - len(states)) // 2
+        for j, (l, m) in enumerate(states):
+            ax = fig.add_subplot(gs[row, col_start + j])
+            _full_panel(ax, orbital_set, n, l, m)
+
+    plt.show()
+
+__all__ = ['plot_radial_parts', 'plot_angular_parts', 'plot_full_wavefunctions']
